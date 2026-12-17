@@ -55,6 +55,11 @@ export class Workbench {
     return this.page.locator(`[data-line="${index}"] .math-field`)
   }
 
+  // The unseen input that has the keyboard focus.
+  input(index = 0): Locator {
+    return this.line(index).locator('input')
+  }
+
   lines(): Locator {
     return this.page.locator('[data-line]')
   }
@@ -105,8 +110,8 @@ export class Workbench {
   }
 
   async focusLine(index = 0): Promise<void> {
-    await this.line(index).focus()
-    await expect(this.line(index)).toBeFocused()
+    await this.input(index).focus()
+    await expect(this.input(index)).toBeFocused()
   }
 
   // Move focus off the equations (clicks the page heading).

@@ -39,7 +39,7 @@ test('an equation with nothing to ask goes in at the caret', async () => {
     ['Negate', ['Divide', 'I_ion', 'C_m']],
   ])
   expect(await lineMathml(0)).toContain('<diff/>')
-  await expect(wb.line(0)).toBeFocused()
+  await expect(wb.input(0)).toBeFocused()
 })
 
 test('several equations go in as new lines after the active one, in one undo step', async () => {
@@ -52,7 +52,7 @@ test('several equations go in as new lines after the active one, in one undo ste
   expect(await lineMathml(2)).toContain('<ci>y</ci>')
   // The active line is committed, then each new one, as a paste.
   expect(await commits()).toEqual(['navigate', 'paste', 'paste'])
-  await expect(wb.line(2)).toBeFocused()
+  await expect(wb.input(2)).toBeFocused()
   await expect(wb.status()).toContainText('Pasted 2 equations as new lines')
 
   await wb.press('ControlOrMeta+z')
@@ -84,7 +84,7 @@ test('an assumption is reviewed first, and can be changed', async () => {
   await dialog().locator('[data-role="paste-confirm"]').click()
   await expect(dialog()).toHaveCount(0)
   await wb.expectMathJson(['Equal', ['Divide', 'dV', 'dt'], 1])
-  await expect(wb.line(0)).toBeFocused()
+  await expect(wb.input(0)).toBeFocused()
 })
 
 test('Enter pastes with what was assumed; Escape and Cancel paste nothing', async () => {
@@ -92,7 +92,7 @@ test('Enter pastes with what was assumed; Escape and Cancel paste nothing', asyn
   await expect(dialog()).toBeVisible()
   await wb.press('Escape')
   await expect(dialog()).toHaveCount(0)
-  await expect(wb.line(0)).toBeFocused()
+  await expect(wb.input(0)).toBeFocused()
   await expect(wb.line(0)).not.toContainText('V')
 
   await wb.pasteData({ 'text/html': word(ITALIC) })
@@ -128,7 +128,7 @@ test('a paste inside a host’s dialog: Escape closes only the review', async ({
   wb = new Workbench(page)
   await wb.goto('/?dialog&autofocus')
   await page.locator('[data-role="open-dialog"]').click()
-  const field = page.locator('.p-dialog .math-field').first()
+  const field = page.locator('.p-dialog .math-field input').first()
   await expect(field).toBeFocused()
 
   await wb.pasteData({ 'text/html': word(ITALIC) })

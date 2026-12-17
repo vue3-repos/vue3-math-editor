@@ -11,6 +11,12 @@
 // and Backspace/Delete/Tab/Enter when they have nothing to do here (e.g.
 // Backspace in an empty equation, Enter outside a piecewise).
 //
+// The keyboard focus is on an unseen text input at the caret, because only
+// something editable is given text that isn't one key press: a ^ that is a
+// dead key, or a character typed with AltGr or Option. Keys the field knows are
+// handled as they are pressed and never reach the input; any other text is
+// taken from it as it arrives (handleInput).
+//
 // Marks underline atoms with a problem (red for a parser diagnostic, amber
 // for a units issue) and show the message when the pointer is over them;
 // hint marks (a variable's units) show only on hover.
@@ -47,7 +53,7 @@ import {
   cursorsEqual,
 } from '../editor/cursor'
 import { type EditInfo, OTHER_EDIT } from '../editor/history'
-import { commandForKey, typedText } from '../editor/keymap'
+import { type KeyLike, commandForKey, isComposingKey, keysForText, typedText } from '../editor/keymap'
 import type { MathMLImport } from '../editor/mathmlImport'
 import { readPastedData } from '../editor/pasteFormats'
 import type { PresentationPaste } from '../editor/presentationImport'
@@ -84,6 +90,8 @@ const props = withDefaults(
     anchor?: Cursor | null
     active?: boolean
     readonly?: boolean
+    // Marks the input for a host's focus management (PrimeVue's Dialog).
+    autofocus?: boolean
     marks?: readonly Mark[]
     // Greek letters drawn as letters (editor/names.ts); off, spelled out.
     greekNames?: boolean
@@ -95,6 +103,7 @@ const props = withDefaults(
     anchor: null,
     active: true,
     readonly: false,
+    autofocus: false,
     marks: () => [],
     greekNames: true,
     typesetNames: true,
@@ -116,6 +125,7 @@ const emit = defineEmits<{
 }>()
 
 const surfaceEl = ref<HTMLElement | null>(null)
+const inputEl = ref<HTMLInputElement | null>(null)
 const focused = ref(false)
 const caretStyle = ref<Record<string, string> | null>(null)
 const caretInPlaceholder = ref(false)
@@ -311,7 +321,17 @@ function navigate(next: EditorState) {
 // Keyboard
 // ---------------------------------------------------------------------------
 
+// A dead key was pressed (on Windows, outside any composition): the next
+// character carries it, so that key is left to the browser too.
+let afterDeadKey = false
+
 function handleKeydown(event: KeyboardEvent) {
+  if (event.key === 'Dead') {
+    afterDeadKey = true
+    return
+  }
+  if (isComposingKey(event)) return
+
   const current = state()
 
   if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'a') {
@@ -321,6 +341,11 @@ function handleKeydown(event: KeyboardEvent) {
   }
 
   if (event.altKey || event.ctrlKey || event.metaKey) return
+
+  if (afterDeadKey && event.key.length === 1) {
+    afterDeadKey = false
+    return
+  }
 
   let next: EditorState | null
 
@@ -386,7 +411,33 @@ function handleEditKey(event: KeyboardEvent, current: EditorState) {
   emit('edit', next, editInfo(event, current))
 }
 
-function editInfo(event: KeyboardEvent, current: EditorState): EditInfo {
+// Text the browser put in the input: each character runs as its key would.
+// Called for both events that can end a composition, as browsers differ in
+// which comes last; the first to see the text takes it.
+async function handleInput(event: Event) {
+  const input = inputEl.value
+  if (!input || (event as InputEvent).isComposing) return
+  afterDeadKey = false
+  const text = input.value
+  input.value = ''
+  if (props.readonly) return
+
+  for (const key of keysForText(text)) {
+    const current = state()
+    const next = commandForKey({ key })?.(current) ?? current
+    if (next === current) continue
+    emit('edit', next, editInfo({ key }, current))
+    // The next key edits the equation this one made.
+    await nextTick()
+  }
+}
+
+function handleBlur() {
+  focused.value = false
+  afterDeadKey = false
+}
+
+function editInfo(event: KeyLike, current: EditorState): EditInfo {
   const replacedSelection = selectionOf(current) !== null
   const text = typedText(event)
 
@@ -452,7 +503,7 @@ function handleMousedown(event: MouseEvent) {
   const hit = cursorAt(event)
   if (!hit) return
 
-  surfaceEl.value?.focus()
+  inputEl.value?.focus()
 
   // Read before navigating, which redraws: a name the caret goes into is
   // drawn as typed.
@@ -498,7 +549,7 @@ function stopDrag() {
 
 // Clipboard events go to the focused element, or the document when that
 // isn't editable; either way, only the focused field responds.
-const hasFocus = () => !!surfaceEl.value && document.activeElement === surfaceEl.value
+const hasFocus = () => !!inputEl.value && document.activeElement === inputEl.value
 
 // Put the selection on the clipboard. Returns whether there was one.
 function copySelection(event: ClipboardEvent): boolean {
@@ -566,7 +617,7 @@ function caretRect(): DOMRect | null {
   )
 }
 
-defineExpose({ focus: () => surfaceEl.value?.focus(), caretRect })
+defineExpose({ focus: () => inputEl.value?.focus(), caretRect })
 </script>
 
 <template>
@@ -574,18 +625,30 @@ defineExpose({ focus: () => surfaceEl.value?.focus(), caretRect })
     ref="surfaceEl"
     class="math-field"
     :class="{ active, focused }"
-    tabindex="0"
-    role="textbox"
-    aria-label="Equation"
-    :aria-invalid="marks.some(isProblem) || undefined"
     @keydown="handleKeydown"
     @mousedown="handleMousedown"
     @mouseenter="updateOverlays"
     @mousemove="handleHover"
     @mouseleave="hoveredMark = null"
-    @focus="focused = true"
-    @blur="focused = false"
   >
+    <input
+      ref="inputEl"
+      class="key-input"
+      type="text"
+      aria-label="Equation"
+      :aria-invalid="marks.some(isProblem) || undefined"
+      :autofocus="autofocus || undefined"
+      :readonly="readonly"
+      autocomplete="off"
+      autocapitalize="none"
+      autocorrect="off"
+      spellcheck="false"
+      :style="caretStyle ?? { left: '0', top: '0' }"
+      @input="handleInput"
+      @compositionend="handleInput"
+      @focus="focused = true"
+      @blur="handleBlur"
+    />
     <div v-if="showRowTint" class="row-tint" data-role="active-row" :style="rowTintStyle!"></div>
     <div v-if="showSelection" class="selection" :style="selectionStyle!"></div>
     <template v-for="(mark, index) in markBoxes" :key="index">
@@ -641,6 +704,18 @@ defineExpose({ focus: () => surfaceEl.value?.focus(), caretRect })
   position: relative;
   z-index: 1;
   min-width: 0;
+}
+
+/* Unseen, at the caret, so that the browser keeps the caret in view and puts
+   an input method's window by it. */
+.key-input {
+  position: absolute;
+  width: 1px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .selection {

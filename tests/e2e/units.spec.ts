@@ -96,7 +96,7 @@ test('issues are underlined in amber on the right line, and shown in the status 
   await expect(wb.status()).toHaveAttribute('data-kind', 'units')
   await expect(wb.status()).toContainText("Line 1: 'v' and 't' have different units")
   await wb.status().click()
-  await expect(wb.line(0)).toBeFocused()
+  await expect(wb.input(0)).toBeFocused()
 
   const box = await wb.boxOf(unitsMarks(0).first())
   await wb.page.mouse.move((box.left + box.right) / 2, (box.top + box.bottom) / 2)

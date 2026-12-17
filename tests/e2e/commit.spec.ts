@@ -68,7 +68,7 @@ test.describe('line-commit', () => {
   test('a toolbar gallery keeps the line focused, and commits nothing', async () => {
     await wb.type('2')
     await wb.tool('symbols', 'Pi')
-    await expect(wb.line(0)).toBeFocused()
+    await expect(wb.input(0)).toBeFocused()
     await wb.expectMathJson(['Multiply', 2, 'Pi'])
     expect(await reasons()).toEqual([])
   })
@@ -235,7 +235,7 @@ test('autofocus: in a dialog, the active line has the focus', async ({ page }) =
   wb = new Workbench(page)
   await wb.goto('/?dialog&autofocus')
   await page.locator('[data-role="open-dialog"]').click()
-  const field = page.locator('.p-dialog .math-field').first()
+  const field = page.locator('.p-dialog .math-field input').first()
   await expect(field).toHaveAttribute('autofocus')
   await expect(field).toBeFocused()
 })
