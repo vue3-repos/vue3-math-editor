@@ -21,7 +21,7 @@ test('the toolbar inserts a piecewise with the cursor in the first value', async
   await wb.type('y=')
   await wb.page.locator('button[title^="Piecewise"]').click()
   await expect(wb.cursor()).toHaveText('2.value0 @ 0')
-  await expect(wb.line(0)).toBeFocused()
+  await expect(wb.input(0)).toBeFocused()
   // The first value and condition are empty slots; otherwise holds 0.0.
   await expect(wb.line(0).locator('.me-ph')).toHaveCount(2)
   await expect(wb.line(0)).toContainText('otherwise')

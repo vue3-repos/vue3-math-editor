@@ -36,7 +36,7 @@ test('copies the whole equation as MathJSON', async () => {
     .poll(async () => JSON.parse(await readClipboard()))
     .toEqual(['Equal', 'y', ['Add', ['Divide', 1, 'x'], 1]])
   await expect(button()).toContainText('Copied MathJSON')
-  await expect(wb.line(0)).toBeFocused()
+  await expect(wb.input(0)).toBeFocused()
 })
 
 test('copies the whole equation as Content MathML', async () => {
@@ -96,7 +96,7 @@ test('with a selection, copies just the selection and keeps it selected', async 
 
   await copyAs('MathJSON')
   await expect.poll(async () => JSON.parse(await readClipboard())).toEqual(['Add', 'a', 'b'])
-  await expect(wb.line(0)).toBeFocused()
+  await expect(wb.input(0)).toBeFocused()
   await expect(wb.selection()).toHaveText('root 2–5')
 
   await copyAs('Content MathML')
@@ -173,7 +173,7 @@ test.describe('several lines', () => {
     await handle(2).click({ modifiers: ['Shift'] })
     await expect(selected()).toHaveCount(3)
     await expect(button()).toContainText('Copy 3 lines as')
-    await expect(wb.line(0)).toBeFocused()
+    await expect(wb.input(0)).toBeFocused()
 
     await copyAs('MathJSON')
     await expect

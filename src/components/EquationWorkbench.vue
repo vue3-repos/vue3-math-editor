@@ -85,6 +85,7 @@ import {
   unitsHintMarks,
   unitsIssueMarks,
 } from '../editor/units'
+import { isComposingKey } from '../editor/keymap'
 import type { Row } from '../editor/layout'
 import { type MathMLImport, importContentMathML } from '../editor/mathmlImport'
 import { settleNames } from '../editor/names'
@@ -829,6 +830,7 @@ function handleCommandModeKey(event: KeyboardEvent) {
 function handleCaptureKeydown(event: KeyboardEvent) {
   // Keys in the host's side content (its own inputs) are its own.
   if ((event.target as Element | null)?.closest?.('[data-role="side"]')) return
+  if (isComposingKey(event)) return
 
   if (commandBuffer.value !== null) {
     handleCommandModeKey(event)
@@ -869,7 +871,7 @@ function handleCaptureKeydown(event: KeyboardEvent) {
 // ---------------------------------------------------------------------------
 
 function handleUnusedKey(event: KeyboardEvent) {
-  if (event.defaultPrevented) return
+  if (event.defaultPrevented || isComposingKey(event)) return
 
   // Alt+↑/↓: move the line up or down.
   if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
@@ -1564,7 +1566,7 @@ function toggleCopyMenu(event: Event) {
               :anchor="equation.anchor ?? null"
               :active="index === activeIndex"
               :readonly="readonly"
-              :autofocus="autofocus && index === activeIndex ? true : undefined"
+              :autofocus="autofocus && index === activeIndex"
               :marks="lineMarks[index]"
               :greek-names="greekNames"
               :typeset-names="typesetNames"

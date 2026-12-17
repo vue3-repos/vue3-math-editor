@@ -162,7 +162,7 @@ test.describe('commands', () => {
     await wb.page.locator('[data-role="command-list"] [data-command="abs"]').click()
     await wb.type('x')
     await wb.expectMathJson(['Abs', 'x'])
-    await expect(wb.line(0)).toBeFocused()
+    await expect(wb.input(0)).toBeFocused()
   })
 
   test('Space takes what was typed, and \\ with nothing typed chooses nothing', async () => {
@@ -213,7 +213,7 @@ test.describe('commands', () => {
   test('toolbar buttons act at the cursor and keep focus', async () => {
     await wb.type('x')
     await wb.page.getByTitle('Fraction  ( / )').click()
-    await expect(wb.line(0)).toBeFocused()
+    await expect(wb.input(0)).toBeFocused()
     await wb.type('2')
     await wb.expectMathJson(['Divide', 'x', 2])
   })
@@ -224,22 +224,22 @@ test.describe('lines', () => {
     await wb.type('x=1')
     await wb.press('Enter')
     await expect(wb.lines()).toHaveCount(2)
-    await expect(wb.line(1)).toBeFocused()
+    await expect(wb.input(1)).toBeFocused()
 
     await wb.type('y=2')
     await wb.expectMathJson(['Equal', 'y', 2])
 
     await wb.press('ArrowUp')
-    await expect(wb.line(0)).toBeFocused()
+    await expect(wb.input(0)).toBeFocused()
     await wb.expectMathJson(['Equal', 'x', 1])
 
     await wb.press('ArrowDown')
-    await expect(wb.line(1)).toBeFocused()
+    await expect(wb.input(1)).toBeFocused()
     await wb.press('Backspace', 3)
     await expect.poll(() => wb.mathJson()).toBeNull()
     await wb.press('Backspace')
     await expect(wb.lines()).toHaveCount(1)
-    await expect(wb.line(0)).toBeFocused()
+    await expect(wb.input(0)).toBeFocused()
     await expect(wb.cursor()).toHaveText('root @ 3')
   })
 })
@@ -425,7 +425,7 @@ test.describe('decorations', () => {
     for (const [title, keyword] of buttons) {
       await wb.type('x')
       await wb.tool('decorations', title)
-      await expect(wb.line(0)).toBeFocused()
+      await expect(wb.input(0)).toBeFocused()
       await wb.expectMathJson(`x_${keyword}`)
       await wb.press('Backspace', `x_${keyword}`.length)
       await expect.poll(() => wb.mathJson()).toBeNull()

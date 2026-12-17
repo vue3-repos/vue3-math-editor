@@ -433,6 +433,22 @@ Handled by the workbench, from keys `MathField` leaves unused: Enter (new line);
 with no row above or below, and Alt+↑/↓ (previous/next line); Backspace in an empty line
 (remove it); Ctrl/Cmd+Z and Shift+Z / Y (undo/redo).
 
+### Keys and text
+
+The keyboard focus is on an unseen text input at the caret (`MathField`'s `key-input`).
+A key the editor knows runs its command on `keydown` and never reaches the input.
+
+Some characters don't come as one key. On many layouts (US International, French,
+German, Spanish, …) `^` is a *dead key*: its `keydown` says only `Dead`, not which accent it
+is, and the browser gives the character as text with the next key. Only something
+editable is given that text, which is why the focus isn't on the drawn equation. `handleInput` takes
+the text from the input, and `keysForText` (`editor/keymap.ts`) turns it into keys:
+
+- `^2` and `^` are themselves; `ê` is `^` then `e`; `²` (Linux, and the key on French
+  keyboards) is `^` then `2`.
+- The exponent appears with the key after the `^`, as an accent does in any text field.
+- Characters typed with AltGr or Option (`{`, `|` on a German keyboard) come the same way.
+
 ### Undo steps
 
 Consecutive typing is one undo step, as in a text editor. The history lives in
@@ -483,8 +499,7 @@ but each undo step restores the selection that existed before the edit.
 ## Clipboard
 
 `editor/clipboard.ts`, wired up in `MathField` through the browser's `copy`, `cut` and
-`paste` events, so the system shortcuts and Edit menu work. Chrome sends these events to a
-focused, non-editable `div`, so no hidden text area is needed.
+`paste` events, so the system shortcuts and Edit menu work.
 
 - **Copy** writes two formats. `application/x-semantic-math+json` holds the selected
   layout atoms, for an exact paste inside the editor. `text/plain` holds readable LaTeX

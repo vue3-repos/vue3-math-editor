@@ -41,7 +41,7 @@ const order = async () => {
 test('Alt+↑/↓ moves the line, with its id, and undo puts it back', async () => {
   await wb.press('Alt+ArrowUp')
   expect(await order()).toEqual(['line-1:a', 'line-3:c', 'line-2:b'])
-  await expect(wb.line(1)).toBeFocused()
+  await expect(wb.input(1)).toBeFocused()
   await wb.expectMathJson(['Equal', 'c', 3])
 
   await wb.press('Alt+ArrowUp')
@@ -65,7 +65,7 @@ test('a line dragged by its number moves where it is dropped', async ({ page }) 
   // The last line onto the top half of the first: it goes before it.
   await handle(2).dragTo(page.locator('[data-line="0"]'), { targetPosition: { x: 40, y: 4 } })
   expect(await order()).toEqual(['line-3:c', 'line-1:a', 'line-2:b'])
-  await expect(wb.line(0)).toBeFocused()
+  await expect(wb.input(0)).toBeFocused()
 
   // The first onto the bottom half of the last: after it.
   const last = page.locator('[data-line="2"]')

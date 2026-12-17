@@ -80,7 +80,7 @@ test('clicking an unfocused line focuses it and shows the caret', async () => {
   await expect(wb.caret(0)).toHaveCount(0)
 
   await wb.clickIn(await wb.atomBox(0, 'r', 0), 0.8)
-  await expect(wb.line(0)).toBeFocused()
+  await expect(wb.input(0)).toBeFocused()
   await expect(wb.caret(0)).toBeVisible()
   await expect(wb.cursor()).toHaveText('root @ 1')
 })

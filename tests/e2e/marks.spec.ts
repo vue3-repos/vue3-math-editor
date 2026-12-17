@@ -29,11 +29,11 @@ test('a parser diagnostic is underlined on the atom it is about', async () => {
   // Only the comma, not its neighbours.
   expect(mark.left).toBeGreaterThan((await wb.atomBox(0, 'r', 0)).left)
   expect(mark.right).toBeLessThan((await wb.atomBox(0, 'r', 2)).right)
-  await expect(wb.line(0)).toHaveAttribute('aria-invalid', 'true')
+  await expect(wb.input(0)).toHaveAttribute('aria-invalid', 'true')
 
   await wb.press('Backspace', 2)
   await expect(wb.marks()).toHaveCount(0)
-  await expect(wb.line(0)).not.toHaveAttribute('aria-invalid')
+  await expect(wb.input(0)).not.toHaveAttribute('aria-invalid')
 })
 
 test('a malformed number is underlined as a whole', async () => {
