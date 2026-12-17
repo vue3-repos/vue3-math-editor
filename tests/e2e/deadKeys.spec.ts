@@ -89,6 +89,38 @@ test('characters typed with AltGr or Option', async () => {
   await wb.expectMathJson(['Abs', 'x'])
 })
 
+// Option+Shift+7 on a German Mac; AltGr, which Windows reports as Ctrl+Alt.
+for (const [layout, modifiers] of [
+  ['Option', 1 | 8],
+  ['AltGr', 1 | 2],
+] as const) {
+  test(`\\ typed with ${layout} opens the command list`, async () => {
+    await cdp.send('Input.dispatchKeyEvent', {
+      type: 'rawKeyDown',
+      key: '\\',
+      code: 'Digit7',
+      modifiers,
+      windowsVirtualKeyCode: 55,
+    })
+    await commit('\\')
+    await expect(wb.page.locator('[data-role="command-list"]')).toBeVisible()
+    await wb.type('sqrt')
+    await wb.press('Enter')
+    await wb.type('x')
+    await wb.expectMathJson(['Sqrt', 'x'])
+  })
+}
+
+test('a dead \\ committed with the next letter starts the command with it', async () => {
+  await dead()
+  await commit('\\a')
+  await expect(wb.page.locator('[data-role="command"]')).toHaveText('\\a')
+  // Another \ leaves the command as it is.
+  await wb.type('\\')
+  await wb.settle()
+  await expect(wb.page.locator('[data-role="command"]')).toHaveText('\\a')
+})
+
 test('a read-only line takes no text', async ({ page }) => {
   await wb.goto('/?readonly')
   await wb.focusLine(0)

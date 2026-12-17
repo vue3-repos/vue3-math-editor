@@ -448,6 +448,7 @@ the text from the input, and `keysForText` (`editor/keymap.ts`) turns it into ke
   keyboards) is `^` then `2`.
 - The exponent appears with the key after the `^`, as an accent does in any text field.
 - Characters typed with AltGr or Option (`{`, `|` on a German keyboard) come the same way.
+  So does `\`, which `MathField` passes on (`command`) for the workbench to open command mode.
 
 ### Undo steps
 
