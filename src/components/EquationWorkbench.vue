@@ -832,6 +832,11 @@ function handleCommandModeKey(event: KeyboardEvent) {
   event.stopPropagation()
 }
 
+// "\" that came as text rather than a key (MathField's `command`).
+function handleTypedCommand(text: string) {
+  if (commandBuffer.value === null) commandBuffer.value = text.replace(/[^a-zA-Z0-9]/g, '')
+}
+
 function handleCaptureKeydown(event: KeyboardEvent) {
   // Keys in the host's side content (its own inputs) are its own.
   if ((event.target as Element | null)?.closest?.('[data-role="side"]')) return
@@ -1580,6 +1585,7 @@ function toggleCopyMenu(event: Event) {
               @import="handleImport(index, $event)"
               @paste-presentation="handlePresentationPaste(index, $event)"
               @atom-click="handleAtomClick(index, $event)"
+              @command="handleTypedCommand"
             />
           </div>
         </div>

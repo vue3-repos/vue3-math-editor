@@ -53,7 +53,13 @@ import {
   cursorsEqual,
 } from '../editor/cursor'
 import { type EditInfo, OTHER_EDIT } from '../editor/history'
-import { type KeyLike, commandForKey, isComposingKey, keysForText, typedText } from '../editor/keymap'
+import {
+  type KeyLike,
+  commandForKey,
+  isComposingKey,
+  keysForText,
+  typedText,
+} from '../editor/keymap'
 import type { MathMLImport } from '../editor/mathmlImport'
 import { readPastedData } from '../editor/pasteFormats'
 import type { PresentationPaste } from '../editor/presentationImport'
@@ -122,6 +128,10 @@ const emit = defineEmits<{
   // A plain click ended on this atom (see handleMousedown); a click on a
   // typeset name gives its first atom.
   'atom-click': [atomId: string]
+  // A "\" arrived as text (AltGr, Option or a dead key), with any text after
+  // it: the parent's command mode. Pressed as a key of its own, the parent
+  // sees it first.
+  command: [text: string]
 }>()
 
 const surfaceEl = ref<HTMLElement | null>(null)
@@ -422,7 +432,12 @@ async function handleInput(event: Event) {
   input.value = ''
   if (props.readonly) return
 
-  for (const key of keysForText(text)) {
+  const keys = keysForText(text)
+  for (const [index, key] of keys.entries()) {
+    if (key === '\\') {
+      emit('command', keys.slice(index + 1).join(''))
+      return
+    }
     const current = state()
     const next = commandForKey({ key })?.(current) ?? current
     if (next === current) continue
