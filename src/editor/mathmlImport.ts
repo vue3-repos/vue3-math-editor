@@ -25,6 +25,7 @@ import {
   piecewise,
   root,
   row,
+  subscript,
   superscript,
   symbol,
   unitsAtom,
@@ -270,11 +271,10 @@ class Reader {
       ])
     }
 
-    // log with a base: log(x, b), as the editor writes it.
+    // log with a base: log_b(x), as the editor writes it.
     const base = tag === 'log' ? qualifier(qualifiers, 'logbase') : undefined
-    const all = base ? [args[0], { row: this.inner(base), level: Level.Primary }] : args
-    const inside = all.flatMap((arg, i) => (i === 0 ? arg.row : [symbol(','), ...arg.row]))
-    return primary([func(name), group(inside)])
+    const inside = args.flatMap((arg, i) => (i === 0 ? arg.row : [symbol(','), ...arg.row]))
+    return primary([func(name), ...(base ? [subscript(this.inner(base))] : []), group(inside)])
   }
 
   private derivative(qualifiers: Element[], operands: Element[]): Written {

@@ -65,6 +65,12 @@ export function rowToPresentationMathML(row: Row): string {
       i++
       continue
     }
+    if (atom.kind === 'subscript') {
+      // Not after a log (below): attached to what's before it all the same.
+      pieces.push(`<msub>${pieces.pop() ?? '<mrow/>'}${wrapped(atom.sub)}</msub>`)
+      i++
+      continue
+    }
     if (atom.kind === 'units') {
       i++
       continue
@@ -84,17 +90,28 @@ export function rowToPresentationMathML(row: Row): string {
     const name = names.get(i)
     const functionName = name?.functionName ?? (atom.kind === 'function' ? atom.name : null)
     if (functionName) {
+      let end = name ? name.end : i + 1
+      // A log's base, and a power written straight after the name: log₂²(x).
+      const after = row[end]
+      const base = functionName === 'log' && after?.kind === 'subscript' ? after.sub : null
+      if (base) end++
+      const own = row[end]
+      if (own?.kind === 'superscript') {
+        pieces.push(functionMathML(functionName, base, own.sup))
+        applying = true
+        i = end + 1
+        continue
+      }
       // sin(x)^2 as Word, and maths, write it: sin²(x).
-      const end = name ? name.end : i + 1
       const [argument, power] = [row[end], row[end + 1]]
       if (argument?.kind === 'group' && argument.open === '(' && power?.kind === 'superscript') {
         pieces.push(
-          `<msup>${functionMathML(functionName)}${wrapped(power.sup)}</msup><mo>&#x2061;</mo>${atomMathML(argument)}`,
+          `${functionMathML(functionName, base, power.sup)}<mo>&#x2061;</mo>${atomMathML(argument)}`,
         )
         i = end + 2
         continue
       }
-      pieces.push(functionMathML(functionName))
+      pieces.push(functionMathML(functionName, base))
       applying = true
       i = end
       continue
@@ -105,7 +122,11 @@ export function rowToPresentationMathML(row: Row): string {
       continue
     }
 
-    pieces.push(atomMathML(atom as Exclude<Atom, { kind: 'superscript' | 'units' | 'function' }>))
+    pieces.push(
+      atomMathML(
+        atom as Exclude<Atom, { kind: 'superscript' | 'subscript' | 'units' | 'function' }>,
+      ),
+    )
     i++
   }
 
@@ -140,8 +161,12 @@ const isOperatorAtom = (atom: Atom) =>
   atom.kind === 'symbol' &&
   (/^[+\-−=,·*×]$/.test(atom.value) || conditionOperator(atom.value) !== undefined)
 
-function functionMathML(name: string): string {
-  return `<mi>${escape(getFunctionDefinition(name)?.latexName ?? name)}</mi>`
+// A function's name, with a log's base below it and a power above.
+function functionMathML(name: string, base: Row | null, power: Row | null = null): string {
+  const head = `<mi>${escape(getFunctionDefinition(name)?.latexName ?? name)}</mi>`
+  if (base && power) return `<msubsup>${head}${wrapped(base)}${wrapped(power)}</msubsup>`
+  if (base) return `<msub>${head}${wrapped(base)}</msub>`
+  return power ? `<msup>${head}${wrapped(power)}</msup>` : head
 }
 
 function numberMathML(number: NumberRun): string {
@@ -254,7 +279,9 @@ function derivativeExpression(expr: Row): string {
   return single ? content : fenced('(', ')', content)
 }
 
-function atomMathML(atom: Exclude<Atom, { kind: 'superscript' | 'units' | 'function' }>): string {
+function atomMathML(
+  atom: Exclude<Atom, { kind: 'superscript' | 'subscript' | 'units' | 'function' }>,
+): string {
   switch (atom.kind) {
     case 'symbol':
       return symbolMathML(atom.value)

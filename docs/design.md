@@ -315,6 +315,13 @@ pastes back.
 
 - `min` and `max` take any number of arguments; `rem` and a two-argument `log` take two.
   Arguments are separated by top-level commas in the brackets.
+- **A log's base is a subscript** (`editor/logBase.ts`): `SubscriptAtom { sub }` straight
+  after the log, attached when parsing as a superscript is. `_` after a whole name `log`
+  inserts it (`openLogBase`), and `(` at the end of the base goes on to the argument. A
+  typed or pasted `log(x,b)` is settled into it once the cursor has left the brackets
+  (`settleLogBases`, run with `settleNames`); both parse to the same call, so the exports
+  don't change. A subscript anywhere else is reported. A variable `log_k` from an opened file
+  is still a name, and is copied as `\mathit{log}_{k}`, which pasting tells from `\log_{k}`.
 - `rem` exports to MathJSON as `Remainder`, not `Mod`, since `Mod` takes the sign of the
   divisor.
 - **Floor and ceiling are brackets**, ⌊x⌋ and ⌈x⌉, in the same spirit as ∧ and ¬ being
@@ -580,7 +587,7 @@ or anything was left out.
 - Each child of each `<math>` is one equation, built as rows: `<divide>` a fraction,
   `<power>` a superscript, `<root>` (with `<degree>`), `<abs>`, floor and ceiling brackets,
   functions (a function atom and bracketed arguments; `<log>` with `<logbase>` as
-  `log(x, b)`), `<diff>` a derivative, `<piecewise>`, constants, relations and logic.
+  log_b(x)), `<diff>` a derivative, `<piecewise>`, constants, relations and logic.
   `<cn>` keeps its text (e-notation as `1.5e-3`); a negative number is a minus and the
   number; `cellml:units` other than dimensionless give a units atom.
 - Brackets: each result carries how loosely it binds (the parser's levels: or, xor, and,

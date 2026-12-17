@@ -270,13 +270,19 @@ all come in as brackets too.
 | `2sin(x)` | 2 × sin(x) |
 | `x*sin(t)` | x × sin(t) |
 | `sin^2` Space `(x)` | (sin x)², written sin²(x) |
-| `log(x,2)` | the logarithm of x to base 2 |
+| `log_2(x)` or `log(x,2)` | the logarithm of x to base 2, written log₂(x) |
 | `cost`, `tangent`, `Vmsin` | variables, not functions |
 | `xsin(t)` | the variable `xsin` times t |
 
 **Use brackets for the argument.** `sin(x)` is the sine of x. Because letters typed
 together form one name, `sinx` is a variable called `sinx`; a space doesn't separate
-them. Arguments are separated by commas, as in `log(x,2)`.
+them. Arguments are separated by commas, as in `min(a,b)`.
+
+**A logarithm's base** is a subscript. `_` straight after `log` opens it, and `(` after the
+base starts the argument: `log_2(x)`. The base can be any expression; `log_(a+b)(x)` works
+too. `\logbase` (and its toolbar button) puts in both empty slots. `log(x,2)` means the same and
+turns into log₂(x) when the caret leaves its brackets. So a variable's name can't be typed starting
+with exactly `log_`, as in `log_k`; one already in an equation that is opened stays a variable.
 
 **Why only exact matches:** earlier versions converted letters into a function as soon as
 they spelled one, so typing `cost` produced cos(t) and `tangent` produced tan(gent).

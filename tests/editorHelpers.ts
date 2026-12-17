@@ -7,6 +7,7 @@ import { type EditorState, emptyState } from '../src/editor/commands'
 import { isValidCursor } from '../src/editor/cursor'
 import { commandForKey } from '../src/editor/keymap'
 import { type Row, type RowPath, childRows, rowPathsEqual } from '../src/editor/layout'
+import { settleLogBases } from '../src/editor/logBase'
 import { settleNames } from '../src/editor/names'
 import { settleState } from '../src/editor/numberUnits'
 import { parseRow } from '../src/editor/parse'
@@ -52,7 +53,7 @@ export function press(state: EditorState, ...parts: string[]): EditorState {
       }
 
       // As the workbench does after every key (numberUnits.ts, names.ts).
-      state = settleNames(settleState(state))
+      state = settleNames(settleLogBases(settleState(state)))
 
       expect(isValidCursor(state.root, state.cursor), `cursor valid after "${key}"`).toBe(true)
       if (state.anchor) {
@@ -69,7 +70,7 @@ export function type(...parts: string[]): EditorState {
 }
 
 // A compact text form of the tree:
-//   fraction [num/den], superscript ^{…}, brackets (…) and |…|,
+//   fraction [num/den], superscript ^{…}, a log's base _{…}, brackets (…) and |…|,
 //   roots √{…} and √[index]{…}, derivative d{…}/d{…}, functions by name,
 //   piecewise {value0 : cond0; …; otherwise}.
 // The caret is shown as ‸; a selection as «…» (and then no caret).
@@ -106,6 +107,9 @@ export function show(state: EditorState): string {
           break
         case 'superscript':
           out += `^{${child('sup')}}`
+          break
+        case 'subscript':
+          out += `_{${child('sub')}}`
           break
         case 'group':
           out += `${atom.open}${child('body')}${atom.close}`

@@ -49,6 +49,8 @@
 // - A constant's symbol (\pi, \e, \infty, …; see constants.ts) is a Constant,
 //   not an identifier.
 // - A superscript attaches to the factor before it: `x^2` -> Power(x, 2).
+// - A subscript is the base of the log before it (logBase.ts): log_2(x) and
+//   log(x,2) are the same call, log with the arguments x and 2.
 // - Numbers (see numbers.ts) may be in scientific notation: `1e-08` is one
 //   Number with value 1e-8, keeping its notation for the exporters; `2e` and
 //   `2e-x` are 2·e and 2·e − x.
@@ -442,12 +444,22 @@ class Parser {
     return null
   }
 
-  // name(args), name^n(args) or name x.
+  // name(args), name^n(args) or name x; log_b(x), log_b^n(x).
   private parseFunction(name: string, atomIds: string[]): AstNode {
     const powers: AstNode[] = []
 
-    while (this.peekStructure('superscript')) {
-      powers.push(this.parseSuperscript())
+    let base: AstNode | null = null
+
+    for (;;) {
+      if (this.peekStructure('superscript')) {
+        powers.push(this.parseSuperscript())
+      } else if (name === 'log' && !base && this.peekStructure('subscript')) {
+        const token = this.next() as Token & { kind: 'structure' }
+        const atom = token.atom as StructureAtom & { kind: 'subscript' }
+        base = this.child(atom.sub, 'Empty base of log', token.atomIds)
+      } else {
+        break
+      }
     }
 
     let args: AstNode[]
@@ -462,6 +474,13 @@ class Parser {
     } else {
       this.diagnostics.push({ message: `${name} needs an argument`, atomIds, incomplete: true })
       args = [placeholder()]
+    }
+
+    if (base) {
+      if (args.length > 1) {
+        this.diagnostics.push({ message: 'log has two bases', atomIds: next!.atomIds })
+      }
+      args = [args[0], base]
     }
 
     let result: AstNode = { type: 'FunctionCall', name, args }
@@ -540,9 +559,10 @@ class Parser {
       case 'superscript':
         // Unreachable: superscripts never start a primary (see startsPrimary).
         return { type: 'Power', base: placeholder(), exponent: this.child(atom.sup) }
+      case 'subscript':
       case 'units':
-        // Unreachable: units are read with their number (parseNumber) or
-        // skipped as misplaced (skipInvalid).
+        // Unreachable: they are read with their log (parseFunction) or number
+        // (parseNumber), or skipped as misplaced (skipInvalid).
         return placeholder()
     }
   }
@@ -610,8 +630,8 @@ class Parser {
     return token?.kind === 'structure' && token.atom.kind === kind
   }
 
-  // Whether a token can begin an operand. A superscript can't: it attaches
-  // to whatever precedes it.
+  // Whether a token can begin an operand. A superscript, subscript or units
+  // can't: they attach to whatever precedes them.
   private startsPrimary(token: Token | undefined): boolean {
     if (!token) return false
 
@@ -622,7 +642,7 @@ class Parser {
       case 'function':
         return true
       case 'structure':
-        return token.atom.kind !== 'superscript' && token.atom.kind !== 'units'
+        return !['superscript', 'subscript', 'units'].includes(token.atom.kind)
       default:
         return false
     }
@@ -630,7 +650,7 @@ class Parser {
 
   // Skip glyphs that can never start or join an expression (an unknown
   // symbol, a comma outside a function's brackets, units not straight after
-  // a number), so one stray glyph doesn't hide the rest of the row.
+  // a number, a subscript not straight after log), so one stray glyph doesn't hide the rest of the row.
   private skipInvalid(): void {
     for (;;) {
       if (this.peek()?.kind === 'unknown' || this.peekOperator(',')) {
@@ -639,6 +659,12 @@ class Parser {
         const token = this.next()!
         this.diagnostics.push({
           message: 'Units belong straight after a number',
+          atomIds: token.atomIds,
+        })
+      } else if (this.peekStructure('subscript')) {
+        const token = this.next()!
+        this.diagnostics.push({
+          message: 'A subscript belongs straight after log',
           atomIds: token.atomIds,
         })
       } else {
