@@ -65,10 +65,12 @@ import {
   piecewise,
   root,
   setChildRow,
+  subscript,
   superscript,
   symbol,
   unitsAtom,
 } from './layout'
+import { logEndsAt } from './logBase'
 import { delimiterLatex, functionLatex } from '../registry/nodes'
 
 export const CLIPBOARD_MIME = 'application/x-semantic-math+json'
@@ -120,6 +122,8 @@ function isAtom(value: unknown): value is Atom {
       return isRow(value.num) && isRow(value.den)
     case 'superscript':
       return isRow(value.sup)
+    case 'subscript':
+      return isRow(value.sub)
     case 'root':
       return isRow(value.body) && (value.index === null || isRow(value.index))
     case 'group':
@@ -244,6 +248,8 @@ export function rowToLatexSource(row: Row, options: LatexOptions = {}): string {
       continue
     }
 
+    // \log_{2}, without the space that ends a command.
+    if (row[i].kind === 'subscript') out = out.trimEnd()
     out += atomLatex(row[i], row[i - 1], options)
     i++
   }
@@ -346,6 +352,8 @@ function atomLatex(atom: Atom, previous: Atom | undefined, options: LatexOptions
       const base = previous && !isOperatorAtom(previous) ? '' : '{}'
       return `${base}^{${rowToLatexSource(atom.sup, options)}}`
     }
+    case 'subscript':
+      return `_{${rowToLatexSource(atom.sub, options)}}`
     case 'root':
       return atom.index
         ? `\\sqrt[${rowToLatexSource(atom.index, options)}]{${rowToLatexSource(atom.body, options)}}`
@@ -516,6 +524,8 @@ class LatexReader {
   // factor (\bar{x}y is x_bar·y), not more of the name; an underscore is
   // still its subscript.
   private readonly closedNames = new WeakSet<Atom>()
+  // The last letter of each \mathit{…}: a variable's name, even if it is "log".
+  private readonly italicEnds = new WeakSet<Atom>()
   // The subscript read last: the row it went in, where it starts, its last
   // atom, and the token after it (for a superscript straight after it).
   private subscript: { atoms: Row; start: number; end: Atom; index: number } | null = null
@@ -860,6 +870,14 @@ class LatexReader {
         return
       }
       case '_': {
+        // \log_2, \log^2_b, log_2: the log's base. Not \mathit{log}_{k}, which
+        // is how a variable log_k is copied.
+        const last = atoms[atoms.length - 1]
+        const at = last?.kind === 'superscript' ? atoms.length - 1 : atoms.length
+        if (logEndsAt(atoms, at) && !this.italicEnds.has(atoms[at - 1])) {
+          atoms.splice(at, 0, subscript(this.readScript('sub')))
+          return
+        }
         // A name's subscript (nameScripts.ts): x_{12} is the name x_12, and
         // C_{Ca,i}, with two, is C_Ca_i. A complete name stays complete with
         // it ([Glc]_i).
@@ -1225,6 +1243,7 @@ class LatexReader {
     }
 
     atoms.push(...Array.from(text, (c) => symbol(c))) // \mathit{Vm_init}: typed characters
+    if (command === 'mathit') this.italicEnds.add(atoms[atoms.length - 1])
   }
   // A braced name with a superscript, as typesetNameLatex writes one:
   // {g_{\mathit{Kr}}^{\mathit{max}}} is the name g_Kr__max, not g_Kr to the

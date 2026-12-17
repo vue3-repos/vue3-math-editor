@@ -61,6 +61,7 @@ import {
   piecewise,
   root,
   row,
+  subscript,
   superscript,
   symbol,
 } from './layout'
@@ -641,6 +642,8 @@ export function atomsText(atoms: Row): string {
           return `${wrap(atom.num)}/${wrap(atom.den)}`
         case 'superscript':
           return `^${wrap(atom.sup)}`
+        case 'subscript':
+          return `_${wrap(atom.sub)}`
         case 'group':
           return `${atom.open}${atomsText(atom.body)}${atom.close}`
         case 'root':
@@ -1316,7 +1319,7 @@ class Reader {
   }
 
   // The atoms for a function applied to an argument, as the editor writes
-  // it: sin(x), sin^{2}(x), log(x,b), ⌊x⌋.
+  // it: sin(x), sin^{2}(x), log_{b}(x), ⌊x⌋.
   private applied(head: FunctionHead, argument: Row | null): Row {
     const body = argument ? bracketBody(argument) : null
     const power = head.sup ? [superscript(head.sup)] : []
@@ -1327,8 +1330,8 @@ class Reader {
         ...power,
       ]
     }
-    const args = body && head.base ? [...body, symbol(','), ...head.base] : body
-    return [func(head.name), ...power, ...(args ? [group(args)] : [])]
+    const base = head.base ? [subscript(head.base)] : []
+    return [func(head.name), ...base, ...power, ...(body ? [group(body)] : [])]
   }
 
   // A function's name, as written: sin, sin², sin⁻¹ (arcsin), log_b. Null

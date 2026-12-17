@@ -97,6 +97,7 @@ import { settleState } from '../editor/numberUnits'
 import { parseRow } from '../editor/parse'
 import { describeSelection, selectedAtoms, selectionOf } from '../editor/selection'
 import { TOOLBAR, type ToolGroup, type ToolSection } from '../editor/toolbar'
+import { settleLogBases } from '../editor/logBase'
 import { isProblem, markKind } from '../editor/marks'
 import { renderMathJson } from '../renderers/mathjson'
 
@@ -199,10 +200,14 @@ function setEquation(index: number, state: EditorState) {
   equations.value = withLine(index, settle(state))
 }
 
-// Settled: number units (numberUnits.ts), then names (names.ts). A line no
-// longer being edited has every name settled, the cursor's too.
+// Settled: number units (numberUnits.ts), log(x,2) as log_2(x) (logBase.ts),
+// then names (names.ts). A line no longer being edited has all of them
+// settled, where the cursor is too.
 const settle = (state: EditorState, cursorAway = false) =>
-  settleNames(settleState(state), { greekNames: props.greekNames, cursorAway })
+  settleNames(settleLogBases(settleState(state), cursorAway), {
+    greekNames: props.greekNames,
+    cursorAway,
+  })
 
 // Leaving a line, and turning Greek names on or off, settle names too.
 watch(activeIndex, (_, left) => {

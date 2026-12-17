@@ -16,6 +16,7 @@ export type BranchName =
   | 'num'
   | 'den'
   | 'sup'
+  | 'sub'
   | 'index'
   | 'body'
   | 'expr'
@@ -59,6 +60,14 @@ export interface FractionAtom extends AtomBase {
 export interface SuperscriptAtom extends AtomBase {
   kind: 'superscript'
   sup: Row
+}
+
+// A logarithm's base, straight after its "log" (logBase.ts): log_2(x) is
+// [l, o, g, subscript([2]), group([x])]. A variable's subscript is not one:
+// it is part of the name (identifiers.ts).
+export interface SubscriptAtom extends AtomBase {
+  kind: 'subscript'
+  sub: Row
 }
 
 export interface RootAtom extends AtomBase {
@@ -117,6 +126,7 @@ export interface UnitsAtom extends AtomBase {
 export type StructureAtom =
   | FractionAtom
   | SuperscriptAtom
+  | SubscriptAtom
   | RootAtom
   | GroupAtom
   | DerivativeAtom
@@ -151,6 +161,8 @@ export function childRows(atom: Atom): Array<[BranchName, Row]> {
       ]
     case 'superscript':
       return [['sup', atom.sup]]
+    case 'subscript':
+      return [['sub', atom.sub]]
     case 'root':
       return atom.index
         ? [
@@ -271,6 +283,10 @@ export function fraction(num: Row = [], den: Row = []): FractionAtom {
 
 export function superscript(sup: Row = []): SuperscriptAtom {
   return { kind: 'superscript', id: newAtomId(), sup }
+}
+
+export function subscript(sub: Row = []): SubscriptAtom {
+  return { kind: 'subscript', id: newAtomId(), sub }
 }
 
 export function root(body: Row = [], index: Row | null = null): RootAtom {

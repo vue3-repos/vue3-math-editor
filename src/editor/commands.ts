@@ -34,10 +34,12 @@ import {
   root,
   row,
   setChildRow,
+  subscript,
   superscript,
   symbol,
   unitsAtom,
 } from './layout'
+import { logEndsAt } from './logBase'
 import { collapseSelection, selectionOf } from './selection'
 import {
   DEFAULT_OTHERWISE,
@@ -541,13 +543,41 @@ function closeGroup(opens: readonly GroupDelimiter[]): Command {
   }
 }
 
+function argumentAfterBase(state: EditorState): EditorState | null {
+  const owner = ownerOf(state)
+  if (owner?.atom.kind !== 'subscript') return null
+  const { sub } = owner.atom
+  const { offset } = state.cursor
+  const last = sub[offset - 1]
+  if (offset < sub.length || !canTakeSuperscript(last)) return null
+  if (last.kind === 'function' || nameRuns(sub).some((r) => r.end === offset && r.functionName)) {
+    return null
+  }
+
+  const here = requireRow(state.root, owner.rowPath)
+  // Past an exponent: log_b^2(x).
+  const index = owner.index + (here[owner.index + 1]?.kind === 'superscript' ? 2 : 1)
+  const after = here[index]
+  const cursor: Cursor = { path: [...owner.rowPath, { atom: index, branch: 'body' }], offset: 0 }
+  return after?.kind === 'group' && after.open === '('
+    ? { root: state.root, cursor }
+    : splice(state, owner.rowPath, index, 0, [group()], cursor)
+}
+
 const bracketsRound = (open: GroupDelimiter): Command =>
   wrapSelection((content) => group(content, open), 'after', 'body')
 
 // "(": an empty group with the cursor inside, or brackets round the
 // selection. Straight after a typed floor, ceil or ceiling, the name becomes
 // the function's brackets instead: floor( gives ⌊‸⌋, as with <= giving ≤.
+//
+// At the end of a log's base, the base is done: the brackets are the
+// argument's, those already there or new ones, so log_2( gives log_2(‸). After
+// an operator or a function's name they belong to the base.
 export const openParen: Command = (state) => {
+  const argument = selectionOf(state) ? null : argumentAfterBase(state)
+  if (argument) return argument
+
   if (!selectionOf(state)) {
     const { path, offset } = state.cursor
     const found = bracketFunctionBefore(requireRow(state.root, path), offset)
@@ -589,11 +619,36 @@ export const insertUnits: Command = (state) => {
   return insertStructure(unitsAtom(), 'units')(collapsed)
 }
 
+// "_" straight after "log", its base or its exponent: into the base, or a new
+// one. Null anywhere else, where "_" is part of a name.
+function openLogBase(current: EditorState): EditorState | null {
+  if (inUnits(current.cursor)) return null
+  const state = clearSelection(current)
+  const { path, offset } = state.cursor
+  const here = requireRow(state.root, path)
+  let at = offset
+  if (here[at - 1]?.kind === 'superscript') at--
+  if (here[at - 1]?.kind === 'subscript') at--
+  if (!logEndsAt(here, at)) return null
+
+  const base = here[at]
+  const cursor = (end: number): Cursor => ({
+    path: [...path, { atom: at, branch: 'sub' }],
+    offset: end,
+  })
+  return base?.kind === 'subscript'
+    ? { root: state.root, cursor: cursor(base.sub.length) }
+    : splice(state, path, at, 0, [subscript()], cursor(0))
+}
+
 // A typed character: at the end of a number whose units are hidden, one that
 // continues the number goes before the units (5{volt}, then 0, is 50{volt};
 // then + goes after them).
 export function typeSymbol(value: string): Command {
   return (current) => {
+    const base = value === '_' ? openLogBase(current) : null
+    if (base) return base
+
     const { path, offset } = current.cursor
     const row = requireRow(current.root, path)
 
@@ -864,6 +919,19 @@ export function insertFunction(name: string): Command {
   }
 }
 
+// log_□(□), the cursor in the base. With a selection, that is the argument.
+export const insertLogWithBase: Command = (current) => {
+  const selection = selectionOf(current)
+  const path = selection?.path ?? current.cursor.path
+  const start = selection?.start ?? current.cursor.offset
+  const end = selection?.end ?? start
+  const content = requireRow(current.root, path).slice(start, end)
+  return splice(current, path, start, end - start, [func('log'), subscript(), group(content)], {
+    path: [...path, { atom: start + 1, branch: 'sub' }],
+    offset: 0,
+  })
+}
+
 // With a selection these wrap it: √(selection) with the cursor after it;
 // the nth root takes it as the radicand with the cursor in the index; |…|;
 // the derivative takes it as the expression with the cursor in the variable.
@@ -952,6 +1020,12 @@ const STRUCTURE_COMMANDS: readonly StructureCommand[] = [
     title: "A number's units",
     latex: '2\\,\\{\\mathrm{mV}\\}',
     command: insertUnits,
+  },
+  {
+    names: ['logbase'],
+    title: 'Logarithm with a base',
+    latex: '\\log_{b}x',
+    command: insertLogWithBase,
   },
   { names: ['floor', 'lfloor'], title: 'Floor', latex: '\\lfloor x\\rfloor', command: insertFloor },
   {

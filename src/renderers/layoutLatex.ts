@@ -23,6 +23,7 @@ import {
   nameScripts,
 } from '../editor/nameScripts'
 import { constantForSymbol } from '../editor/constants'
+import { logEndsAt } from '../editor/logBase'
 import { CONDITION_OPERATORS } from '../editor/operators'
 import { delimiterLatex, getFunctionDefinition } from '../registry/nodes'
 
@@ -338,7 +339,17 @@ function renderRow(row: Row, path: RowPath, options: LayoutLatexOptions): string
         // nothing suitable before it, use an empty base.
         const previous = row[index - 1]
         const base = previous && !isOperatorSymbol(previous) ? pieces.pop()! : ''
-        pieces.push(`{${base}}^{${tag(atom.id, renderRow(atom.sup, childPath('sup'), options))}}`)
+        // After a log's base, above it rather than to its right.
+        const braced = previous?.kind === 'subscript' ? base : `{${base}}`
+        pieces.push(`${braced}^{${tag(atom.id, renderRow(atom.sup, childPath('sup'), options))}}`)
+        continue
+      }
+
+      if (atom.kind === 'subscript') {
+        // A log's base. \\nolimits: beside the function, where display style
+        // would put it underneath.
+        const log = logEndsAt(row, index) ? `${pieces.pop()!}\\nolimits` : '{}'
+        pieces.push(`${log}_{${tag(atom.id, renderRow(atom.sub, childPath('sub'), options))}}`)
         continue
       }
 
@@ -352,7 +363,7 @@ function renderRow(row: Row, path: RowPath, options: LayoutLatexOptions): string
 }
 
 function renderAtom(
-  atom: Exclude<Atom, { kind: 'superscript' }>,
+  atom: Exclude<Atom, { kind: 'superscript' | 'subscript' }>,
   childPath: (branch: RowPathSegment['branch']) => RowPath,
   options: LayoutLatexOptions,
 ): string {
@@ -433,6 +444,9 @@ function renderUnitsRow(row: Row, path: RowPath, options: LayoutLatexOptions): s
     ]
     if (atom.kind === 'superscript') {
       return `{}^{${tag(atom.id, renderRow(atom.sup, childPath('sup'), options))}}`
+    }
+    if (atom.kind === 'subscript') {
+      return `{}_{${tag(atom.id, renderRow(atom.sub, childPath('sub'), options))}}`
     }
     if (atom.kind !== 'symbol') return renderAtom(atom, childPath, options)
     if (/^[A-Za-z0-9]$/.test(atom.value)) return tag(atom.id, `\\mathrm{${atom.value}}`)

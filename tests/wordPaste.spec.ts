@@ -403,7 +403,7 @@ describe('Word equations (OMML in clipboard HTML)', () => {
     it('reads functions, their powers and log’s base', () => {
       expect(only(`${r('y=')}${func(r('sin', 'p'), r('x'))}`)).toBe('y=sin(x)')
       expect(only(func(sSup(r('sin', 'p'), r('2')), r('2x')))).toBe('sin^{2}(2x)')
-      expect(only(func(sSub(r('log', 'p'), r('b')), r('x')))).toBe('log(x,b)')
+      expect(only(func(sSub(r('log', 'p'), r('b')), r('x')))).toBe('log_{b}(x)')
       expect(only(func(r('exp', 'p'), d(r('−t'))))).toBe('exp(-t)')
       expect(only(func(r('floor', 'p'), d(r('x'))))).toBe('⌊x⌋')
     })
